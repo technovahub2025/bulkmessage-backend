@@ -350,5 +350,5 @@ def delete_template():
         return jsonify({"success": False, "message": "Template not found!"})
 
 if __name__ == "__main__":
-    app.run(debug=True, port=PORT)
+    app.run(host="0.0.0.0", port=PORT)
 
