@@ -1,0 +1,5 @@
+{
+  "hello": "hello {var1}",
+  "hellotech": "hello {var1}, welcome to techno",
+  "messagefromnexion": "this message from nexion application\r\n\r\n\r\nhttps://www.technovahub.in/about\r\n"
+}

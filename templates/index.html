@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WhatsApp Bulk Sender</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; margin-bottom: 5px; font-weight: bold; }
+    input[type="text"], input[type="file"], textarea { width: 300px; padding: 8px; }
+    textarea { height: 80px; }
+    button { padding: 10px 20px; background: #25D366; color: white; border: none; cursor: pointer; }
+    button:hover { background: #128C7E; }
+    .message-type { margin-bottom: 20px; }
+    .template-fields, .text-fields { margin-left: 20px; }
+  </style>
+</head>
+<body>
+  <h1>WhatsApp Bulk Message Sender</h1>
+  <form method="post" enctype="multipart/form-data">
+    
+    <div class="form-group">
+      <label>Message Type:</label>
+      <div class="message-type">
+        <input type="radio" name="message_type" value="template" id="template_type" checked onchange="toggleMessageType()">
+        <label for="template_type">Template Message</label>
+        <input type="radio" name="message_type" value="text" id="text_type" onchange="toggleMessageType()">
+        <label for="text_type">Custom Text Message</label>
+      </div>
+    </div>
+
+    <div id="template_fields" class="template-fields">
+      <div class="form-group">
+        <label>Template Name: </label>
+        <input type="text" name="template_name" required>
+      </div>
+
+      <div class="form-group">
+        <label>Language Code: </label>
+        <input type="text" name="language" value="en_US" required>
+      </div>
+    </div>
+
+    <div id="text_fields" class="text-fields" style="display: none;">
+      <div class="form-group">
+        <label>Custom Message: </label>
+        <textarea name="custom_message" placeholder="Enter your custom message here... Use {var1}, {var2}, etc. for variables from CSV"></textarea>
+        <small>Example: Hello {var1}, you have {var2} discount available!</small>
+      </div>
+      
+      <div class="form-group">
+        <label>Or select saved template:</label>
+        <select id="template_select" onchange="loadTemplate()">
+          <option value="">-- Select Template --</option>
+          {% for name, message in templates.items() %}
+          <option value="{{ name }}">{{ name }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" onclick="deleteTemplate()" style="background: #dc3545; margin-left: 10px;">Delete</button>
+      </div>
+      
+      <div class="form-group">
+        <label>Save current message as template:</label>
+        <input type="text" id="new_template_name" placeholder="Template name">
+        <button type="button" onclick="saveTemplate()" style="background: #007bff;">Save Template</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Upload CSV (phone numbers only OR phone,var1,var2...): </label>
+      <input type="file" name="csv_file" required>
+    </div>
+
+    <button type="submit">Send Messages</button>
+  </form>
+
+  <script>
+    function toggleMessageType() {
+      const templateType = document.getElementById('template_type');
+      const templateFields = document.getElementById('template_fields');
+      const textFields = document.getElementById('text_fields');
+      
+      if (templateType.checked) {
+        templateFields.style.display = 'block';
+        textFields.style.display = 'none';
+        document.querySelector('input[name="template_name"]').required = true;
+        document.querySelector('input[name="language"]').required = true;
+        document.querySelector('textarea[name="custom_message"]').required = false;
+      } else {
+        templateFields.style.display = 'none';
+        textFields.style.display = 'block';
+        document.querySelector('input[name="template_name"]').required = false;
+        document.querySelector('input[name="language"]').required = false;
+        document.querySelector('textarea[name="custom_message"]').required = true;
+      }
+    }
+    
+    function loadTemplate() {
+      const select = document.getElementById('template_select');
+      const textarea = document.querySelector('textarea[name="custom_message"]');
+      
+      if (select.value) {
+        // Load template content from server
+        fetch(`/get_template?name=${select.value}`)
+          .then(response => response.json())
+          .then(data => {
+            if (data.success) {
+              textarea.value = data.message;
+            }
+          })
+          .catch(error => {
+            console.error('Error loading template:', error);
+          });
+      }
+    }
+    
+    function saveTemplate() {
+      const name = document.getElementById('new_template_name').value;
+      const message = document.querySelector('textarea[name="custom_message"]').value;
+      
+      if (!name || !message) {
+        alert('Please enter both template name and message');
+        return;
+      }
+      
+      const formData = new FormData();
+      formData.append('template_name', name);
+      formData.append('template_message', message);
+      
+      fetch('/save_template', {
+        method: 'POST',
+        body: formData
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          alert('Template saved successfully!');
+          location.reload(); // Reload to update template list
+        } else {
+          alert('Error saving template: ' + data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Error saving template:', error);
+        alert('Error saving template');
+      });
+    }
+    
+    function deleteTemplate() {
+      const select = document.getElementById('template_select');
+      
+      if (!select.value) {
+        alert('Please select a template to delete');
+        return;
+      }
+      
+      if (confirm('Are you sure you want to delete this template?')) {
+        const formData = new FormData();
+        formData.append('template_name', select.value);
+        
+        fetch('/delete_template', {
+          method: 'POST',
+          body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            alert('Template deleted successfully!');
+            location.reload(); // Reload to update template list
+          } else {
+            alert('Error deleting template: ' + data.message);
+          }
+        })
+        .catch(error => {
+          console.error('Error deleting template:', error);
+          alert('Error deleting template');
+        });
+      }
+    }
+  </script>
+</body>
+</html>
